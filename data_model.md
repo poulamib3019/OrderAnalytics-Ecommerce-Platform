@@ -40,6 +40,124 @@ This document describes the dimensional data model (star schema) for the Order A
 
 ---
 
+## Entity-Relationship (ER) Diagram
+
+### ER Diagram with Primary Keys and Foreign Keys
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        DIMENSIONAL MODEL (Star Schema)                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+                    ┌──────────────────────────────────┐
+                    │   silver.customer_dim            │
+                    │   (Dimension Table)              │
+                    ├──────────────────────────────────┤
+                    │ PK: customer_id                  │
+                    │──────────────────────────────────│
+                    │ customer_id (PK)                 │
+                    │ customer_name                    │
+                    │ email                            │
+                    │ phone                            │
+                    │ address                          │
+                    │ city                             │
+                    │ state                            │
+                    │ country                          │
+                    │ postal_code                      │
+                    │ customer_segment                 │
+                    │ created_at                       │
+                    │ updated_at                       │
+                    │ dim_processed_at                 │
+                    └──────────────┬───────────────────┘
+                                   │
+                                   │ 1:N
+                                   │ (One customer can have many orders)
+                                   │
+                    ┌──────────────▼───────────────────┐
+                    │   silver.order_fact              │
+                    │   (Fact Table)                   │
+                    ├──────────────────────────────────┤
+                    │ PK: order_id, customer_id,       │
+                    │     product_id (Composite)       │
+                    │ FK: customer_id → customer_dim   │
+                    │ FK: product_id → product_dim     │
+                    │──────────────────────────────────│
+                    │ order_id (PK)                    │
+                    │ customer_id (PK, FK) ────────────┼─→ customer_dim.customer_id
+                    │ product_id (PK, FK) ─────────────┼─→ product_dim.product_id
+                    │ order_date                       │
+                    │ order_status                     │
+                    │ quantity                         │
+                    │ unit_price                       │
+                    │ total_amount                     │
+                    │ region                           │
+                    │ payment_method                   │
+                    │ payment_status                   │
+                    │ shipping_address                 │
+                    │ created_at                       │
+                    │ updated_at                       │
+                    │ is_active                        │
+                    │ customer_name (denormalized)     │
+                    │ customer_segment (denormalized)  │
+                    │ customer_city (denormalized)     │
+                    │ customer_state (denormalized)    │
+                    │ customer_country (denormalized)  │
+                    │ product_category (denormalized)  │
+                    │ brand (denormalized)             │
+                    │ product_name (denormalized)      │
+                    │ sku (denormalized)               │
+                    │ ingestion_timestamp              │
+                    │ silver_processed_at              │
+                    └──────────────┬───────────────────┘
+                                   │
+                                   │ 1:N
+                                   │ (One product can have many orders)
+                                   │
+                    ┌──────────────▼───────────────────┐
+                    │   silver.product_dim             │
+                    │   (Dimension Table)              │
+                    ├──────────────────────────────────┤
+                    │ PK: product_id                   │
+                    │──────────────────────────────────│
+                    │ product_id (PK)                  │
+                    │ product_name                     │
+                    │ product_category                 │
+                    │ brand                            │
+                    │ description                      │
+                    │ unit_price                       │
+                    │ cost_price                       │
+                    │ sku                              │
+                    │ created_at                       │
+                    │ updated_at                       │
+                    │ dim_processed_at                 │
+                    └──────────────────────────────────┘
+
+
+LEGEND:
+PK = Primary Key
+FK = Foreign Key
+1:N = One-to-Many relationship
+```
+
+### Relationship Details
+
+| Relationship | From Table | To Table | Type | Cardinality | Foreign Key Column |
+|-------------|-----------|----------|------|-------------|-------------------|
+| Customer Orders | `customer_dim` | `order_fact` | One-to-Many | 1:N | `order_fact.customer_id` → `customer_dim.customer_id` |
+| Product Orders | `product_dim` | `order_fact` | One-to-Many | 1:N | `order_fact.product_id` → `product_dim.product_id` |
+
+### Primary Keys
+
+| Table | Primary Key | Type | Description |
+|-------|------------|------|-------------|
+| `silver.customer_dim` | `customer_id` | Single Column | Unique customer identifier |
+| `silver.product_dim` | `product_id` | Single Column | Unique product identifier |
+| `silver.order_fact` | `(order_id, customer_id, product_id)` | Composite | Combination of order, customer, and product (allows same order with multiple products) |
+
+**Note**: In practice, `order_fact` may use `order_id` as the primary key if orders are at line-item level (one row per order line), or a composite key if orders can have multiple products. The actual implementation depends on business requirements.
+
+---
+
 ## Dimension Tables
 
 ### 1. Customer Dimension (`silver.customer_dim`)
@@ -67,10 +185,15 @@ This document describes the dimensional data model (star schema) for the Order A
 | `updated_at` | TIMESTAMP | Record update timestamp | Parsed from string |
 | `dim_processed_at` | TIMESTAMP | Dimension processing timestamp | Added in Silver layer |
 
+**Primary Key**: `customer_id`
+
 **Business Rules**:
 - Deduplicated by `customer_id`
 - Latest record wins for same customer_id
 - All text fields are trimmed and standardized (uppercase/lowercase)
+
+**Relationships**:
+- **One-to-Many with Order Fact**: One customer can have many orders (referenced via `order_fact.customer_id`)
 
 ---
 
@@ -97,11 +220,16 @@ This document describes the dimensional data model (star schema) for the Order A
 | `updated_at` | TIMESTAMP | Record update timestamp | Parsed from string |
 | `dim_processed_at` | TIMESTAMP | Dimension processing timestamp | Added in Silver layer |
 
+**Primary Key**: `product_id`
+
 **Business Rules**:
 - Deduplicated by `product_id`
 - Latest record wins for same product_id
 - Prices validated (non-negative)
 - All text fields are trimmed and standardized
+
+**Relationships**:
+- **One-to-Many with Order Fact**: One product can appear in many orders (referenced via `order_fact.product_id`)
 
 ---
 
@@ -118,10 +246,10 @@ This document describes the dimensional data model (star schema) for the Order A
 **Schema**:
 | Column Name | Data Type | Description | Notes |
 |------------|-----------|-------------|-------|
-| **Fact Keys** | | | |
-| `order_id` | STRING | Order identifier | Standardized to uppercase |
-| `customer_id` | STRING | Foreign Key → customer_dim.customer_id | |
-| `product_id` | STRING | Foreign Key → product_dim.product_id | |
+| **Primary/Composite Keys** | | | |
+| `order_id` | STRING | Order identifier (Part of PK) | Standardized to uppercase |
+| `customer_id` | STRING | Foreign Key → customer_dim.customer_id (Part of PK) | FK: References customer_dim |
+| `product_id` | STRING | Foreign Key → product_dim.product_id (Part of PK) | FK: References product_dim |
 | **Measures** | | | |
 | `quantity` | INTEGER | Order quantity | Validated (>= 0) |
 | `unit_price` | DOUBLE | Unit price at time of order | Validated (>= 0) |
