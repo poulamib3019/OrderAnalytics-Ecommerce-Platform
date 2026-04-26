@@ -1,0 +1,48 @@
+# Order Analytics E-commerce Pipeline
+# Spark Declarative Pipeline for processing order data from bronze to gold layers
+
+resources:
+  pipelines:
+    order_analytics_pipeline:
+      name: Order Analytics Pipeline - ${bundle.target}
+      
+      # Unity Catalog configuration
+      catalog: ${var.catalog_name}
+      target: ${bundle.target}
+      
+      # Pipeline libraries - Python files for each layer
+      libraries:
+        - file:
+            path: ../src/bronze/kafka_consumer_bronze.py
+        - file:
+            path: ../src/silver/data_cleaning_silver.py
+        - file:
+            path: ../src/silver/dimensional_model.py
+        - file:
+            path: ../src/gold/kpi_aggregations.py
+      
+      # Serverless compute (recommended)
+      serverless: true
+      
+      # Pipeline configuration
+      configuration:
+        kafka_bootstrap_servers: ${var.kafka_bootstrap_servers}
+      
+      # Development mode for non-prod environments
+      continuous: false
+      development: true
+      photon: true
+      
+      # Use current channel for latest features
+      channel: current
+      
+      # Permissions
+      permissions:
+        - level: CAN_VIEW
+          group_name: users
+      
+      # Tags for organization
+      tags:
+        project: order_analytics
+        environment: ${bundle.target}
+        layer: bronze_silver_gold
