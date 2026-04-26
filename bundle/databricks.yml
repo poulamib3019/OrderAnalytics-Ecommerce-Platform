@@ -1,0 +1,48 @@
+# Databricks Asset Bundle Configuration
+# Order Analytics E-commerce Platform Pipeline
+
+bundle:
+  name: order_analytics_ecommerce
+
+# Include additional configuration files
+include:
+  - resources/*.yml
+
+# Define workspace variables
+variables:
+  catalog_name:
+    description: Unity Catalog name for the project
+    default: order_catalog
+  
+  warehouse_id:
+    description: SQL Warehouse ID for query execution
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
+  
+  kafka_bootstrap_servers:
+    description: Kafka bootstrap servers
+    default: localhost:9092
+
+# Define deployment targets
+targets:
+  # Development target - for individual developer deployments
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-bfec5903-9064.cloud.databricks.com
+      root_path: /Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+  
+  # Staging target - for testing before production
+  staging:
+    mode: development
+    workspace:
+      host: https://dbc-bfec5903-9064.cloud.databricks.com
+      root_path: /Workspace/.bundle/order_analytics_ecommerce/${bundle.target}
+  
+  # Production target - for production deployment
+  prod:
+    mode: production
+    workspace:
+      host: https://dbc-bfec5903-9064.cloud.databricks.com
+      root_path: /Workspace/.bundle/order_analytics_ecommerce/${bundle.target}
