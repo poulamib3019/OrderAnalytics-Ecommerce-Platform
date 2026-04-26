@@ -17,6 +17,10 @@ resources:
         - file:
             path: ../src/silver/data_cleaning_silver.py
         - file:
+            path: ../src/silver/dimension_tables.py
+        - file:
+            path: ../src/silver/fact_tables.py
+        - file:
             path: ../src/silver/dimensional_model.py
         - file:
             path: ../src/gold/kpi_aggregations.py
